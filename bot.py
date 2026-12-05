@@ -41,19 +41,4 @@ router = Router()
 def extract_media(msg: Message) -> tuple[str | None, str | None]:
     if msg.photo:
         return "photo", msg.photo[-1].file_id
-    if msg.video:
-        return "video", msg.video.file_id
-    if msg.voice:
-        return "voice", msg.voice.file_id
-    if msg.video_note:
-        return "video_note", msg.video_note.file_id
-    if msg.animation:
-        return "animation", msg.animation.file_id
-    if msg.document:
-        return "document", msg.document.file_id
-    return None, None
-
-
-async def get_business_owner_id(bot: Bot, conn_id: str) -> int | None:
-    try:
-        info = await bot.get_business_connection(business_
+    if msg.video
