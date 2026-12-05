@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 import sqlite3
 from aiohttp import web
@@ -10,9 +11,12 @@ from aiogram.types import (
     Message,
 )
 
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 TOKEN = os.getenv("BOT_TOKEN", "9256840215:AAEDsTWWYaf0qGr72WTDSJ9gcNJFKqdE4PE")
 
-conn = sqlite3.connect("business_bot.db")
+conn = sqlite3.connect("business_bot.db", check_same_thread=False)
 cur = conn.cursor()
 cur.execute("""
 CREATE TABLE IF NOT EXISTS business_messages (
@@ -49,13 +53,23 @@ def extract_media(msg: Message) -> tuple[str | None, str | None]:
 
 
 async def get_business_owner_id(bot: Bot, conn_id: str) -> int | None:
-    raw = await bot.session(
-        bot,
-        method_name="getBusinessConnection",
-        data={"business_connection_id": conn_id},
-    )
-    if isinstance(raw, dict):
-        return raw.get("user", {}).get("id")
+    try:
+        info = await bot.get_business_connection(business_connection_id=conn_id)
+        if info and info.user:
+            return info.user.id
+    except Exception as e:
+        logger.warning(f"get_business_connection failed: {e}")
+
+    try:
+        raw = await bot.session(
+            bot,
+            method_name="getBusinessConnection",
+            data={"business_connection_id": conn_id},
+        )
+        if isinstance(raw, dict):
+            return raw.get("user", {}).get("id")
+    except Exception as e:
+        logger.warning(f"raw getBusinessConnection failed: {e}")
     return None
 
 
@@ -63,7 +77,7 @@ async def get_business_owner_id(bot: Bot, conn_id: str) -> int | None:
 async def cmd_start(message: Message):
     await message.answer(
         "Бот запущений і готовий до роботи.\n\n"
-        "1. Підключи його в Telegram: Налаштування → Telegram Business → Chatbots.\n"
+        "1. Підключи його в Telegram: Налаштування → Telegram Business → Чатботи.\n"
         "2. Він зберігатиме повідомлення та присилатиме сповіщення про редагування й видалення.\n"
         "Команди: /stats, /clear_db"
     )
@@ -85,6 +99,7 @@ async def cmd_clear_db(message: Message):
 
 @router.business_connection()
 async def on_business_connection(conn_info: BusinessConnection, bot: Bot):
+    logger.info(f"Business connection update: id={conn_info.id}, enabled={conn_info.is_enabled}")
     state = "увімкнено" if conn_info.is_enabled else "вимкнено"
     await bot.send_message(conn_info.user.id, f"Business-з'єднання {state}.")
 
@@ -92,6 +107,7 @@ async def on_business_connection(conn_info: BusinessConnection, bot: Bot):
 @router.business_message()
 async def on_business_message(message: Message, bot: Bot):
     conn_id = message.business_connection_id
+    logger.info(f"business_message: conn={conn_id}, chat={message.chat.id}, msg={message.message_id}")
     if not conn_id:
         return
 
@@ -132,6 +148,7 @@ async def on_business_message(message: Message, bot: Bot):
 @router.edited_business_message()
 async def on_edited_business_message(message: Message, bot: Bot):
     conn_id = message.business_connection_id
+    logger.info(f"edited_business_message: conn={conn_id}, chat={message.chat.id}, msg={message.message_id}")
     if not conn_id:
         return
 
@@ -166,6 +183,7 @@ async def on_edited_business_message(message: Message, bot: Bot):
 @router.deleted_business_messages()
 async def on_deleted_business_messages(deleted: BusinessMessagesDeleted, bot: Bot):
     conn_id = deleted.business_connection_id
+    logger.info(f"deleted_business_messages: conn={conn_id}, chat={deleted.chat.id}, ids={deleted.message_ids}")
     owner_id = await get_business_owner_id(bot, conn_id)
     if not owner_id:
         return
@@ -219,7 +237,7 @@ async def main():
     dp = Dispatcher()
     dp.include_router(router)
     try:
-        await dp.start_polling(bot)
+        await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
     finally:
         await runner.cleanup()
 
