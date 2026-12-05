@@ -18,19 +18,21 @@ TOKEN = os.getenv("BOT_TOKEN", "9256840215:AAEDsTWWYaf0qGr72WTDSJ9gcNJFKqdE4PE")
 
 conn = sqlite3.connect("business_bot.db", check_same_thread=False)
 cur = conn.cursor()
-cur.execute("""
-CREATE TABLE IF NOT EXISTS business_messages (
-    business_connection_id TEXT,
-    chat_id INTEGER,
-    message_id INTEGER,
-    user_id INTEGER,
-    username TEXT,
-    text TEXT,
-    media_type TEXT,
-    file_id TEXT,
-    PRIMARY KEY (business_connection_id, chat_id, message_id)
+cur.execute(
+    """
+    CREATE TABLE IF NOT EXISTS business_messages (
+        business_connection_id TEXT,
+        chat_id INTEGER,
+        message_id INTEGER,
+        user_id INTEGER,
+        username TEXT,
+        text TEXT,
+        media_type TEXT,
+        file_id TEXT,
+        PRIMARY KEY (business_connection_id, chat_id, message_id)
+    )
+    """
 )
-""")
 conn.commit()
 
 router = Router()
@@ -54,14 +56,4 @@ def extract_media(msg: Message) -> tuple[str | None, str | None]:
 
 async def get_business_owner_id(bot: Bot, conn_id: str) -> int | None:
     try:
-        info = await bot.get_business_connection(business_connection_id=conn_id)
-        if info and info.user:
-            return info.user.id
-    except Exception as e:
-        logger.warning(f"get_business_connection failed: {e}")
-
-    try:
-        raw = await bot.session(
-            bot,
-            method_name="getBusinessConnection",
-            data={"business_connection_
+        info = await bot.get_business_connection(business_
